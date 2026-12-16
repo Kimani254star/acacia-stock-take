@@ -1,5 +1,12 @@
 # Acacia Stock Count - changelog
 
+## Unreleased - 16 Dec 2026
+
+### Changed
+- Appearance > Font now lists 61 fonts grouped by first letter (A, B, C ... Y) as dropdown headings. Cambria stays the default.
+- Google Fonts now only loads the fonts that need it (Inter, Lato, Merriweather, Montserrat, Noto Sans/Serif, Nunito, Open Sans, Playfair Display, Poppins, Quicksand, Roboto, Roboto Mono). The rest use fonts installed on the device.
+- Previously saved fonts that are no longer in the list fall back to Cambria.
+
 ## 1.1.0 - 18 Nov 2026
 
 ### Fixed

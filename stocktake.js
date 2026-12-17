@@ -6,7 +6,7 @@
    * Inventory > Assessment. Counts are kept on the phone until you clear them, so a dropped connection loses nothing.
    * The phone never shows system quantities, so counting is always blind. */
   var SUPA = 'https://xglsampckermarjpczdf.supabase.co', KEY = 'sb_publishable_x-dPR7pzhvJgag9soW0I8w_yfKTmi6A';
-  var INBOX = 'stocktakeMobile', PAGE = 80, VER = '1.4.0', ASSIGNMENTS = 'stocktakeAssignments', APPROVALS = 'stocktakeApprovals';
+  var INBOX = 'stocktakeMobile', PAGE = 80, VER = '1.5.0', ASSIGNMENTS = 'stocktakeAssignments', APPROVALS = 'stocktakeApprovals';
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -515,10 +515,13 @@
       '<p><a href="https://acacia-books.vercel.app/" target="_blank" rel="noopener">Forgot Password?</a></p></div></div></div>';
   }
   function vHome() {
-    var ss = sessions(), h = topbar('Dashboard', U.companyName + ' · ' + U.name, false, '<button class="ib" data-a="refresh" aria-label="refresh">&#8635;</button>') + '<div class="wrap">';
+    return vDash() + '<div class="wrap dwork" id="dwork"><div class="dworkh"><h2>Work</h2><button class="ib2" data-a="refresh" aria-label="Refresh">&#8635; Refresh</button></div>' + vWork() + '</div>';
+  }
+  function vWork() {
+    var ss = sessions(), h = '';
     if (S.loadErr) h += '<div class="msg warn">' + esc(S.loadErr) + '</div>';
     var lsy = lget('acxst_synced_' + U.companyId, '');
-    h += '<div class="card"><h2>Assessment overview</h2><div class="sum"><div><b>'+ss.length+'</b><span>assessments</span></div><div><b>'+ss.filter(function(x){return x.pushedAt;}).length+'</b><span>submitted</span></div><div><b>'+ss.reduce(function(n,x){return n+stats(x).counted;},0)+'</b><span>items counted</span></div><div><b>'+ss.reduce(function(n,x){return n+(x.audit||[]).length;},0)+'</b><span>audit events</span></div></div></div><div class="card"><h2>Stock from Books</h2><div class="mute">' + (lsy ? 'Last synced ' + esc(new Date(lsy).toLocaleString()) : 'Not synced yet') + '. Items are read from Books; nothing is changed in Books.</div><button class="btn sec" data-a="sync">Sync stock from Books</button><button class="btn sec" data-a="nav" data-s="books">View stock in Books</button></div>';
+    h += '<div class="card"><h2>Stock from Books</h2><div class="mute">' + (lsy ? 'Last synced ' + esc(new Date(lsy).toLocaleString()) : 'Not synced yet') + '. Items are read from Books; nothing is changed in Books.</div><button class="btn sec" data-a="sync">Sync stock from Books</button><button class="btn sec" data-a="nav" data-s="books">View stock in Books</button></div>';
     h += '<div class="card"><h2>On this phone</h2>';
     if (!ss.length) h += '<div class="mute">No counts started yet.</div>';
     ss.forEach(function (s) {
@@ -537,7 +540,161 @@
     h += '</div><div class="card"><h2>Count a warehouse</h2><div class="mute" style="margin-bottom:8px">Books will add this count to that warehouse\'s open stock take, or start a new one.</div>';
     if (!S.whs.length && !S.loading) h += '<div class="mute">No warehouses loaded.</div>';
     S.whs.forEach(function (w) { h += '<div class="item"><div class="t"><b>' + esc(w) + '</b></div><button class="go" data-a="wh" data-w="' + esc(w) + '">' + (lget(skey('W:' + w), null) ? 'Continue' : 'Count') + '</button></div>'; });
-    return h + '</div></div>';
+    return h + '</div>';
+  }
+  /* ---------- Stock Take Overview dashboard ---------- */
+  var CUR = 'KES';
+  var REASONS = ['Shrinkage / Theft', 'Damaged', 'Unrecorded Sale', 'Discount', 'Receiving Error', 'Expired', 'Other'];
+  var DS = { preset: '30', from: '', to: '', mode: 'units' };
+  var isoDay = function (d) { var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); };
+  function dashRange() {
+    var now = new Date(), to = DS.to || isoDay(now), from = DS.from;
+    if (DS.preset !== 'custom') {
+      if (DS.preset === 'all') from = '0000-01-01';
+      else { var d = new Date(now); d.setDate(d.getDate() - (Number(DS.preset) - 1)); from = isoDay(d); }
+      to = isoDay(now);
+    }
+    return { from: from || isoDay(now), to: to };
+  }
+  var kes = function (n) { var v = Math.round(Number(n) || 0); return (v < 0 ? '-' : '') + CUR + ' ' + Math.abs(v).toLocaleString(); };
+  var skes = function (n) { var v = Math.round(Number(n) || 0); return (v < 0 ? '-' : v > 0 ? '+' : '') + CUR + ' ' + Math.abs(v).toLocaleString(); };
+  var sgn = function (n) { n = Math.round(Number(n) * 100) / 100; return (n > 0 ? '+' : '') + fmt(n); };
+  function dashData() {
+    var r = dashRange(), all = sessions().filter(function (s) { var d = String(s.startedAt || '').slice(0, 10); return !d || (d >= r.from && d <= r.to); });
+    all.sort(function (a, b) { return String(a.startedAt || '').localeCompare(String(b.startedAt || '')); });
+    var D = { sessions: all, total: 0, counted: 0, rows: [], expUnits: 0, cntUnits: 0, expVal: 0, locs: {}, cats: {}, aisles: {}, reasons: {}, active: false };
+    all.forEach(function (s) {
+      if (!s.pushedAt) D.active = true;
+      var seen = {};
+      (s.items || []).forEach(function (i) {
+        if (seen[i.key]) return; seen[i.key] = 1;
+        D.total++; var v = s.counts[i.key];
+        var m = itemMeta(s, i.key), sec = i.section || m.section || '';
+        if (s.warehouse) D.locs[s.warehouse] = 1;
+        if (v != null) D.counted++;
+        if (i.systemQty != null) D.expUnits += Number(i.systemQty);
+        if (v != null) D.cntUnits += Number(v);
+        if (i.systemQty != null && v != null) {
+          var diff = Number(v) - Number(i.systemQty), val = i.unitCost == null ? null : diff * Number(i.unitCost);
+          var row = { s: s, i: i, diff: diff, value: val, section: sec, reason: m.reason || '' };
+          D.rows.push(row);
+          if (i.unitCost != null) D.expVal += Number(i.systemQty) * Number(i.unitCost);
+          var cat = i.category || 'Uncategorised', c = D.cats[cat] = D.cats[cat] || { units: 0, value: 0 };
+          c.units += diff; c.value += val || 0;
+          var ak = sec || 'Unassigned', a = D.aisles[ak] = D.aisles[ak] || { n: 0, ok: 0 };
+          a.n++; if (diff === 0) a.ok++;
+          if (diff !== 0) { var rk = m.reason || 'Unassigned'; D.reasons[rk] = (D.reasons[rk] || 0) + Math.abs(val == null ? 0 : val); }
+        }
+      });
+    });
+    D.matched = D.rows.filter(function (x) { return x.diff === 0; }).length;
+    D.varItems = D.rows.length - D.matched;
+    D.netUnits = D.rows.reduce(function (n, x) { return n + x.diff; }, 0);
+    D.netVal = D.rows.reduce(function (n, x) { return n + (x.value || 0); }, 0);
+    D.shortVal = D.rows.reduce(function (n, x) { return n + (x.value != null && x.value < 0 ? -x.value : 0); }, 0);
+    D.shortUnits = D.rows.reduce(function (n, x) { return n + (x.diff < 0 ? -x.diff : 0); }, 0);
+    D.expRowUnits = D.rows.reduce(function (n, x) { return n + Number(x.i.systemQty); }, 0);
+    D.shrink = D.expVal > 0 ? D.shortVal / D.expVal * 100 : (D.expRowUnits > 0 ? D.shortUnits / D.expRowUnits * 100 : 0);
+    D.acc = D.rows.length ? D.matched / D.rows.length * 100 : 0;
+    D.pct = D.total ? D.counted / D.total * 100 : 0;
+    return D;
+  }
+  function spark(vals, color) {
+    if (vals.length > 28) { var st = (vals.length - 1) / 27, o = []; for (var k = 0; k < 28; k++) o.push(vals[Math.round(k * st)]); vals = o; }
+    if (vals.length < 2) vals = [0, 0];
+    var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), sp = mx - mn || 1, W = 120, H = 40, id = 'g' + Math.random().toString(36).slice(2, 7);
+    var pts = vals.map(function (v, i) { return [i * W / (vals.length - 1), H - 4 - (v - mn) / sp * (H - 8)]; });
+    var line = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    return '<svg class="spk" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity=".22"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs><path d="' + line + ' L' + W + ' ' + H + ' L0 ' + H + ' Z" fill="url(#' + id + ')"/><path d="' + line + '" fill="none" stroke="' + color + '" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  var IC = {
+    up: '<svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>',
+    right: '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    cup: '<svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 20h8"/></svg>',
+    box: '<svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>',
+    trend: '<svg viewBox="0 0 24 24"><path d="m4 16 5-5 4 4 7-8M15 7h5v5"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',
+    cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>',
+    dl: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    spark: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 2c.6 4.6 2.4 7.4 8 8-5.6.6-7.4 3.4-8 8-.6-4.6-2.4-7.4-8-8 5.6-.6 7.4-3.4 8-8Z"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>',
+    bell: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16ZM10 21h4"/></svg>',
+    menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    pkg: '<svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3ZM4 7.5l8 4.5 8-4.5"/></svg>'
+  };
+  function niceStep(x) { var p = Math.pow(10, Math.floor(Math.log10(x || 1))), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+  function catChart(D) {
+    var keys = Object.keys(D.cats), val = DS.mode === 'kes', vs = keys.map(function (k) { return val ? D.cats[k].value : D.cats[k].units; });
+    if (!keys.length) return '<div class="dempty">No variance to chart yet. It appears once Books supplies system quantities and items are counted.</div>';
+    var mx = Math.max.apply(null, vs.concat([0])), mn = Math.min.apply(null, vs.concat([0])), step = niceStep((mx - mn) / 5 || 1), hi = Math.ceil(mx / step) * step, lo = Math.floor(mn / step) * step;
+    if (mn < 0 && mn === lo) lo -= step; if (mx > 0 && mx === hi) hi += step; if (hi === lo) hi = lo + step;
+    var span = hi - lo, pos = function (v) { return (hi - v) / span * 100; }, g = '';
+    for (var t = lo; t <= hi + 1e-9; t += step) g += '<div class="gl" style="top:' + pos(t) + '%"><i>' + fmt(val ? Math.round(t) : t) + '</i></div>';
+    var cols = keys.map(function (k, ix) {
+      var v = vs[ix], top = v >= 0 ? pos(v) : pos(0), h = Math.abs(v) / span * 100, lab = (val ? skes(v) : sgn(v) + (Math.abs(v) === 1 ? ' unit' : ' units'));
+      return '<div class="cc"><div class="cb ' + (v >= 0 ? 'up' : 'dn') + '" style="top:' + top + '%;height:' + Math.max(h, v === 0 ? 0 : .8) + '%"></div><div class="cv" style="top:' + (v >= 0 ? 'calc(' + top + '% - 20px)' : 'calc(' + (top + h) + '% + 4px)') + '">' + (v === 0 ? '0' : lab) + '</div><div class="cl">' + esc(k) + '</div></div>';
+    }).join('');
+    return '<div class="cplot"><div class="cgrid">' + g + '<div class="zero" style="top:' + pos(0) + '%"></div></div><div class="ccols">' + cols + '</div></div>';
+  }
+  function vDash() {
+    var D = dashData(), r = dashRange(), now = new Date(), none = !D.sessions.length;
+    var dayTxt = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '').toUpperCase();
+    var run = function (fn) { var o = [], acc = { a: 0, n: 0, u: 0, d: 0, v: 0 }; D.rows.forEach(function (x) { acc.n++; if (x.diff === 0) acc.a++; acc.u += Number(x.i.systemQty) + x.diff; acc.d += x.diff; acc.v += x.value || 0; o.push(fn(acc)); }); return o; };
+    var sAcc = run(function (a) { return a.a / a.n * 100; }), sUnits = run(function (a) { return a.u; }), sDiff = run(function (a) { return a.d; }), sVal = run(function (a) { return a.v; });
+    var status = none ? 'No sessions' : (D.active ? 'Active' : 'Submitted');
+    var h = '<div class="dash">';
+    /* header */
+    h += '<header class="dh-top"><div class="dh-l"><button class="dmenu menu" data-a="menu" aria-label="menu">' + IC.menu + '</button><div><div class="dkick"><i class="dot' + (D.active ? ' on' : '') + '"></i>' + esc(dayTxt) + (D.active ? ' &bull; ACTIVE SESSION' : '') + '</div><h1>Stock Take Overview</h1><div class="dsub">Inventory Audit &bull; Executive Dashboard</div></div></div>' +
+      '<div class="dh-r"><div class="dfilters"><select id="dpreset" class="dpill" aria-label="Date range"><option value="7"' + (DS.preset === '7' ? ' selected' : '') + '>Last 7 days</option><option value="30"' + (DS.preset === '30' ? ' selected' : '') + '>Last 30 days</option><option value="90"' + (DS.preset === '90' ? ' selected' : '') + '>Last 90 days</option><option value="365"' + (DS.preset === '365' ? ' selected' : '') + '>Last 12 months</option><option value="all"' + (DS.preset === 'all' ? ' selected' : '') + '>All time</option><option value="custom"' + (DS.preset === 'custom' ? ' selected' : '') + '>Custom</option></select>' +
+      '<label class="ddate">' + IC.cal + '<input type="date" id="dfrom" value="' + (DS.preset === 'all' ? '' : r.from) + '" aria-label="From"></label><span class="dto">to</span><label class="ddate">' + IC.cal + '<input type="date" id="dto" value="' + r.to + '" aria-label="To"></label></div>' +
+      '<div class="dtools"><label class="dsearch">' + IC.search + '<input id="dsq" type="search" placeholder="Search or Cmd+K" autocomplete="off" aria-label="Search alerts"></label>' +
+      '<button class="dpill" data-a="dmode" title="Switch the category chart between units and value">' + CUR + ' / SKUs</button>' +
+      '<button class="dpill" data-a="dexport">' + IC.dl + 'Export</button>' +
+      '<button class="dpill lime" data-a="dnew">' + IC.plus + 'New Count</button>' +
+      '<button class="dpill dark" data-a="dinsight">' + IC.spark + 'Insights</button>' +
+      '<button class="dicon" data-a="nav" data-s="appearance" aria-label="Appearance">' + IC.gear + '</button><button class="dicon" data-a="dbell" aria-label="Alerts">' + IC.bell + '</button></div></div></header>';
+    /* health strip */
+    h += '<div class="dstrip"><b>Session Health:</b> ' + status + ' &bull; ' + D.pct.toFixed(1) + '% Complete &bull; ' + D.counted + ' / ' + D.total + ' SKUs counted &bull; Shrinkage Rate: ' + D.shrink.toFixed(2) + '% &bull; Net Variance: ' + sgn(D.netUnits) + ' units (' + kes(D.netVal) + ')</div>';
+    if (none) h += '<div class="dnote">No counts in this date range yet. Start one with <b>New Count</b> below, or widen the date range.</div>';
+    else if (!D.rows.length) h += '<div class="dnote">Counts are in, but Books has not supplied system quantities, so variance cannot be worked out yet. Run <b>Sync stock from Books</b> below.</div>';
+    /* KPI cards */
+    var locs = Object.keys(D.locs).length;
+    h += '<section class="dkpis">' +
+      '<article class="kpi lime"><div class="kh"><span class="kic dk">' + IC.up + '</span><span>Total SKUs &amp; Accuracy</span><a class="kgo" data-a="nav" data-s="assessments" aria-label="Open assessments">' + IC.up + '</a></div><div class="kbig">' + D.total + '</div><div class="ksub"><b>' + Math.round(D.acc) + '% match</b></div><div class="kfoot"><span>' + IC.up + D.matched + ' of ' + D.rows.length + ' compared match</span><span>+ ' + locs + ' location' + (locs === 1 ? '' : 's') + '</span></div>' + spark(sAcc, '#1a2e05') + '</article>' +
+      '<article class="kpi"><div class="kh"><span class="kic">' + IC.cup + '</span><span>Expected vs Counted</span><a class="kgo" data-a="nav" data-s="assessments" aria-label="Open assessments">' + IC.right + '</a></div><div class="kbig">' + fmt(D.expUnits) + ' / ' + fmt(D.cntUnits) + ' <small>units</small></div><div class="ksub">' + (D.total - D.counted) + ' pending SKU' + (D.total - D.counted === 1 ? '' : 's') + '</div>' + spark(sUnits, '#8a8f98') + '</article>' +
+      '<article class="kpi"><div class="kh"><span class="kic">' + IC.box + '</span><span>Net Variance Units</span><a class="kgo" data-a="nav" data-s="variance" aria-label="Open variance">' + IC.right + '</a></div><div class="kbig">' + sgn(D.netUnits) + ' <small>units</small></div><div class="ksub">' + D.varItems + ' item' + (D.varItems === 1 ? '' : 's') + ' with variance</div><div class="kfoot"><span>' + (D.netUnits < 0 ? '&darr;' : D.netUnits > 0 ? '&uarr;' : '') + ' ' + fmt(Math.abs(D.netUnits)) + ' units vs. expected</span></div>' + spark(sDiff, '#c0392b') + '</article>' +
+      '<article class="kpi"><div class="kh"><span class="kic">' + IC.trend + '</span><span>Net Variance Value</span><a class="kgo" data-a="nav" data-s="variance" aria-label="Open variance">' + IC.right + '</a></div><div class="kbig ' + (D.netVal < 0 ? 'neg' : '') + '">' + kes(D.netVal) + '</div><div class="ksub">Shrinkage rate: ' + D.shrink.toFixed(2) + '%</div><div class="kfoot"><span>' + (D.shrink > 0 ? '&darr; ' : '') + D.shrink.toFixed(2) + '% overall loss</span></div>' + spark(sVal, '#8a8f98') + '</article></section>';
+    /* category + aisle */
+    var aKeys = Object.keys(D.aisles).sort(function (a, b) { return a === 'Unassigned' ? 1 : b === 'Unassigned' ? -1 : a.localeCompare(b, undefined, { numeric: true }); }).slice(0, 8);
+    var aisleHtml = aKeys.length ? aKeys.map(function (k) { var a = D.aisles[k], p = a.n ? Math.round(a.ok / a.n * 100) : 0; return '<div class="ar"><span>' + esc(k) + '</span><div class="at"><i class="' + (p === 100 ? 'full' : '') + '" style="width:' + p + '%"></i></div><b>' + p + '%</b></div>'; }).join('') : '<div class="dempty dk">No location data yet. Tag a count with a section or aisle and it will show here.</div>';
+    h += '<section class="dmid"><article class="dcard"><div class="dch"><div><h2>Net Variance by Category</h2><p>' + (DS.mode === 'kes' ? CUR + ' surplus (+) vs shortage (-)' : 'Unit surplus (+) vs shortage (-)') + ' per category</p></div><div class="leg"><span><i class="lg1"></i>Surplus</span><span><i class="lg2"></i>Shortage</span></div></div>' + catChart(D) + '</article>' +
+      '<article class="dcard dkc"><div class="dch"><div><h2>Location / Aisle Accuracy</h2><p>Percentage of counted items matching expected stock per location</p></div></div><div class="ars">' + aisleHtml + '</div></article></section>';
+    /* alerts, reasons, completion */
+    var al = D.rows.filter(function (x) { return x.diff !== 0; }).sort(function (a, b) { return Math.abs(b.value || 0) - Math.abs(a.value || 0) || Math.abs(b.diff) - Math.abs(a.diff); }).slice(0, 4);
+    var alHtml = al.length ? al.map(function (x) {
+      var v = x.value == null ? null : x.value;
+      return '<div class="al" data-q="' + esc(low(x.i.name + ' ' + x.i.sku + ' ' + x.section + ' ' + x.reason)) + '"><span class="alic">' + IC.pkg + '</span><div class="alt"><b>' + esc(x.i.name) + '</b><span>' + esc((x.section || x.s.warehouse || 'No location') + (x.reason ? ' \u2022 ' + x.reason : '')) + '</span></div><b class="alv ' + ((v == null ? x.diff : v) < 0 ? 'neg' : 'pos') + '">' + (v == null ? sgn(x.diff) + ' units' : skes(v)) + '</b></div>';
+    }).join('') : '<div class="dempty">' + (D.rows.length ? 'No variances. Every compared item matches.' : 'No compared items yet.') + '</div>';
+    var rk = Object.keys(D.reasons).sort(function (a, b) { return D.reasons[b] - D.reasons[a]; }), rmax = rk.length ? D.reasons[rk[0]] || 1 : 1;
+    var rHtml = rk.length ? rk.map(function (k, ix) { return '<div class="rr"><span>' + esc(k) + '</span><div class="rt"><i class="' + (ix === 0 ? 'top' : '') + '" style="width:' + Math.max(D.reasons[k] / rmax * 100, 2) + '%"></i></div><b>' + CUR + ' ' + Math.round(D.reasons[k]).toLocaleString() + '</b></div>'; }).join('') : '<div class="dempty">No valued variances yet. Tag a reason on each variance in Variance Management.</div>';
+    var C = 2 * Math.PI * 42, bestA = null, worst = null;
+    aKeys.forEach(function (k) { var a = D.aisles[k]; if (k !== 'Unassigned' && a.n && (!bestA || a.ok / a.n > D.aisles[bestA].ok / D.aisles[bestA].n)) bestA = k; });
+    Object.keys(D.cats).forEach(function (k) { if (!worst || Math.abs(D.cats[k].units) > Math.abs(D.cats[worst].units)) worst = k; });
+    var ins = !D.rows.length ? 'Insights appear once counts can be compared with Books stock.' : (bestA ? esc(bestA) + ' ' + Math.round(D.aisles[bestA].ok / D.aisles[bestA].n * 100) + '% accurate. ' : '') + (worst && D.cats[worst].units !== 0 ? 'Discrepancies concentrated in ' + esc(worst) + '.' : 'No category stands out.');
+    h += '<section class="dbot"><article class="dcard"><div class="dch"><div><h2>High-Value Variance Alerts</h2><p>Ranked by highest financial discrepancy impact</p></div><a class="dlink" data-a="nav" data-s="variance">View full report &rarr;</a></div><div id="alist">' + alHtml + '</div></article>' +
+      '<article class="dcard"><div class="dch"><div><h2>Variance Value by Reason</h2><p>Absolute financial impact attributed to each reason tag</p></div></div><div class="rrs">' + rHtml + '</div></article>' +
+      '<article class="dcard" id="dins"><div class="dch"><div><h2>Session Completion</h2><p>Progress of stock take session</p></div></div><div class="donut"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="dtr"/><circle cx="50" cy="50" r="42" class="dfl" stroke-dasharray="' + (C * D.pct / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><div><b>' + D.pct.toFixed(1) + '%</b><span>' + D.counted + '/' + D.total + ' SKUs completed</span></div></div>' +
+      '<div class="dai"><span class="aic">' + IC.spark + '</span><p><b>Insight:</b> ' + ins + '</p><button class="dpill dark sm" data-a="nav" data-s="variance">Review Discrepancies</button></div></article></section>';
+    return h + '</div>';
+  }
+  function exportDash() {
+    var D = dashData(); if (!D.rows.length) return toast('No variance data to export in this date range.');
+    var rows = [['Assessment', 'Item', 'SKU', 'Category', 'Section', 'Expected', 'Counted', 'Variance', 'Unit Cost', 'Variance Value', 'Reason']];
+    D.rows.forEach(function (x) { var c = x.s.counts[x.i.key]; rows.push([x.s.title, x.i.name, x.i.sku, x.i.category, x.section, x.i.systemQty, c, x.diff, x.i.unitCost == null ? '' : x.i.unitCost, x.value == null ? '' : x.value, x.reason]); });
+    var text = '\ufeff' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n'), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = 'stock-take-overview-' + isoDay(new Date()) + '.csv'; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); toast('Overview saved as a CSV file.');
   }
   function vCount() {
     var s = S.sess, st = stats(s);
@@ -579,6 +736,7 @@
 
   /* ---------- what's new ---------- */
   var LOG = [
+    { v: '1.5.0', d: '17 Dec 2026', added: ['Dashboard rebuilt as the Stock Take Overview: session health strip, four headline cards, variance by category, location accuracy, high-value alerts, variance value by reason and session completion.', 'Date range, search, Export (CSV) and a switch between units and value on the category chart.', 'Tag a reason on each variance in Variance Management. It feeds the Variance Value by Reason chart.'] },
     { v: '1.4.0', d: '17 Dec 2026', added: ['Stock in Books: see every item Books has saved for your company, with quantity, warehouse and prices. Read only.', 'A landing page for visitors who are not signed in.', 'New sign-in screen matching Acacia Books.'], fixed: ['Stock value in variance now picks up the Books buying price.'] },
     { v: '1.2.0', d: '18 Nov 2026', added: ['Stock Assessment register, Variance Management, Recount Management, Approval Centre, Counting Assignments, Stock Reports and Audit Trail.', 'Warehouse sections, shelves, racks and bins can be assigned to items and counted section by section.', 'Additional barcode / QR aliases, unknown-code register, batch, expiry, serial and item-condition capture.', 'Company-scoped cloud assignment and audit event sync when online.', 'Variance analysis and variance valuation where Books provides on-hand quantities and unit cost.'], fixed: ['Preserved blind counting: expected quantities are not shown on the counter screen.', 'Kept Books stock updates behind the existing push-to-Books workflow; local review status does not post adjustments.'] },
     { v: '1.1.0', d: '18 Nov 2026', fixed: [
@@ -612,7 +770,7 @@
     var h=moduleHeader('Variance Management','Only available when Books supplies a system quantity');
     h+='<div class="card"><h2>Variance summary</h2><div class="sum"><div><b>'+rows.filter(function(x){return x.r.diff<0;}).length+'</b><span>shortages</span></div><div><b>'+rows.filter(function(x){return x.r.diff>0;}).length+'</b><span>overages</span></div><div><b>'+rows.filter(function(x){return x.r.diff===0;}).length+'</b><span>matched</span></div><div><b>'+rows.filter(function(x){return x.r.value!=null;}).length+'</b><span>valued lines</span></div></div></div>';
     if(!rows.length) h+='<div class="msg warn">No comparable system quantities are available in the synced Books records yet. Physical counts remain blind. Variance figures will appear when the Books inventory data includes its on-hand quantity field.</div>';
-    rows.forEach(function(x){var r=x.r;h+='<div class="card"><b>'+esc(r.item.name)+'</b><div class="mute">'+esc(x.s.title)+' · System '+fmt(r.system)+' · Counted '+fmt(r.counted)+'</div><div class="sum"><div><b>'+fmt(r.diff)+'</b><span>difference</span></div><div><b>'+fmt(r.pct)+'%</b><span>variance</span></div></div><div class="mute">'+(r.value==null?'Cost not available': 'Variance value: '+fmt(r.value))+'</div><button class="go" data-a="recount" data-k="'+esc(x.s.k)+'" data-item="'+esc(r.item.key)+'">Request recount</button></div>';});
+    rows.forEach(function(x){var r=x.r;h+='<div class="card"><b>'+esc(r.item.name)+'</b><div class="mute">'+esc(x.s.title)+' · System '+fmt(r.system)+' · Counted '+fmt(r.counted)+'</div><div class="sum"><div><b>'+fmt(r.diff)+'</b><span>difference</span></div><div><b>'+fmt(r.pct)+'%</b><span>variance</span></div></div><div class="mute">'+(r.value==null?'Cost not available': 'Variance value: '+fmt(r.value))+'</div><label class="mute" for="rs-'+esc(r.item.key)+'">Reason</label><select id="rs-'+esc(r.item.key)+'" data-a="reason" data-k="'+esc(x.s.k)+'" data-item="'+esc(r.item.key)+'"><option value="">Not tagged</option>'+REASONS.map(function(q){return '<option'+((itemMeta(x.s,r.item.key).reason===q)?' selected':'')+'>'+esc(q)+'</option>';}).join('')+'</select><button class="go" data-a="recount" data-k="'+esc(x.s.k)+'" data-item="'+esc(r.item.key)+'">Request recount</button></div>';});
     return h+'</div>';
   }
   function vRecounts() {
@@ -707,7 +865,7 @@
     else if (S.screen === 'appearance') body = vAppearance();
     else if (S.screen === 'about') body = vAbout();
     else { S.screen = 'home'; body = vHome(); }
-    app.innerHTML = '<div class="shell">' + vSide() + '<main class="main">' + body + '</main></div>';
+    app.innerHTML = '<div class="shell">' + vSide() + '<main class="main' + (S.screen === 'home' ? ' wide' : '') + '">' + body + '</main></div>';
     if (after) after();
   }
 
@@ -736,6 +894,11 @@
     }
     else if (a === 'logout') { if (confirm('Sign out? Counts not yet pushed stay on this phone.')) { LS.removeItem('acxst_user'); try { window.AcxSession && window.AcxSession.clear(true); } catch (e) {} U = null; S.sess = null; S.screen = 'home'; render(); } }
     else if (a === 'refresh') loadHome(true);
+    else if (a === 'dmode') { DS.mode = DS.mode === 'kes' ? 'units' : 'kes'; render(); }
+    else if (a === 'dexport') exportDash();
+    else if (a === 'dnew') { var wk = $('#dwork'); if (wk) wk.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (a === 'dinsight') { var di = $('#dins'); if (di) { di.scrollIntoView({ behavior: 'smooth', block: 'center' }); di.classList.add('flash'); setTimeout(function () { di.classList.remove('flash'); }, 1400); } }
+    else if (a === 'dbell') { var dd = dashData(), rc = 0; sessions().forEach(function (x) { (x.items || []).forEach(function (i) { if (itemMeta(x, i.key).recount) rc++; }); }); toast(dd.varItems + ' item' + (dd.varItems === 1 ? '' : 's') + ' with variance, ' + rc + ' recount' + (rc === 1 ? '' : 's') + ' pending.', 3200); }
     else if (a === 'sync') syncStock(b);
     else if (a === 'bkrefresh') loadBooks();
     else if (a === 'bkmore') { S.bkShown = (S.bkShown || PAGE) + PAGE; drawBooks(); }
@@ -815,6 +978,9 @@
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (t.id === 'showpw') { var pw = $('#lp'); if (pw) pw.type = t.checked ? 'text' : 'password'; return; }
+    if (t.id === 'dpreset') { DS.preset = t.value; if (t.value === 'custom') { var cr = dashRange(); DS.from = cr.from; DS.to = cr.to; } else { DS.from = ''; DS.to = ''; } render(); return; }
+    if (t.id === 'dfrom' || t.id === 'dto') { var f = $('#dfrom').value, o = $('#dto').value; if (f && o && f > o) { toast('The start date is after the end date.'); return; } DS.preset = 'custom'; DS.from = f || '0000-01-01'; DS.to = o || isoDay(new Date()); render(); return; }
+    if (t.getAttribute && t.getAttribute('data-a') === 'reason') { var rk2 = t.getAttribute('data-k'), ri2 = t.getAttribute('data-item'), rs2 = lget(skey(rk2), null); if (!rs2) return; rs2.itemMeta = rs2.itemMeta || {}; rs2.itemMeta[ri2] = rs2.itemMeta[ri2] || {}; rs2.itemMeta[ri2].reason = t.value; audit(rs2, 'VARIANCE_REASON', ri2, t.value); lset(skey(rk2), rs2); toast(t.value ? 'Reason saved.' : 'Reason cleared.'); return; }
     if (t.id === 'sectionFilter') { S.section=t.value;S.shown=PAGE;drawList();return; }
     if (t.id === 'inc') { S.scanInc = t.checked; lset('acxst_inc', S.scanInc); return; }
     if (t.getAttribute && t.getAttribute('data-a') === 'inp') {
@@ -826,9 +992,11 @@
   document.addEventListener('input', function (e) {
     if (e.target.id === 'bkq') { S.bkQ = e.target.value; S.bkShown = PAGE; drawBooks(); }
     if (e.target.id === 'bkwh') { S.bkWh = e.target.value; S.bkShown = PAGE; drawBooks(); }
+    if (e.target.id === 'dsq') { var dq = low(e.target.value); document.querySelectorAll('#alist .al').forEach(function (r) { r.style.display = !dq || (r.getAttribute('data-q') || '').indexOf(dq) > -1 ? '' : 'none'; }); }
     if (e.target.id === 'q') { S.q = e.target.value; S.shown = PAGE; clearTimeout(S.qt); S.qt = setTimeout(drawList, 150); }
   });
   document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k') { var sq = $('#dsq'); if (sq) { e.preventDefault(); sq.focus(); } return; }
     if (e.key !== 'Enter') return;
     if (e.target.id === 'q') { var v = e.target.value.trim(); if (!v) return; var r = handleCode(v); if (r && r.ok) { if (S.scanInc) { S.q = ''; e.target.value = ''; drawList(); } toast(r.msg); } else if (r && !S.view.length) toast(r.msg, 2500); else if (r) e.target.blur(); e.preventDefault(); }
     else if (e.target.id === 'lp') { var g = $('#lgo'); if (g) g.click(); }

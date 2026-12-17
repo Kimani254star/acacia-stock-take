@@ -1,5 +1,12 @@
 # Acacia Stock Count - changelog
 
+## 1.5.0 - 17 Dec 2026
+- Dashboard rebuilt as the Stock Take Overview: session health strip, four headline cards with sparklines, Net Variance by Category, Location / Aisle Accuracy, High-Value Variance Alerts, Variance Value by Reason and Session Completion with an insight line.
+- Date range filter (last 7/30/90 days, 12 months, all time or custom), alert search (Cmd/Ctrl+K), Export to CSV, and a KES / SKUs switch on the category chart.
+- Variance Management: pick a reason for each variance (Shrinkage / Theft, Damaged, Unrecorded Sale, Discount, Receiving Error, Expired, Other). It feeds the reason chart.
+- The previous Work cards (Stock from Books, On this phone, open stock takes, Count a warehouse) now sit under the dashboard.
+- Offline copy bumped to `acx-stockcount-v14`.
+
 ## Unreleased - 16 Dec 2026
 
 ### Changed

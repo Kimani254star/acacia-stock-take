@@ -1,5 +1,10 @@
 # Acacia Stock Count - changelog
 
+## 1.5.1 - 17 Dec 2026
+- Dashboard: removed repeated information. The Session Health strip now shows status and SKUs counted only (net variance, shrinkage and completion live in their cards). The yellow banner has its own "Sync now" button instead of pointing to the one below. Dropped the repeated footers on Net Variance Units and Net Variance Value, the second "Review Discrepancies" button, and shortened the empty-state messages.
+- Work section spacing tightened so rows no longer leave large blank gaps.
+- Offline copy bumped to `acx-stockcount-v15`.
+
 ## 1.5.0 - 17 Dec 2026
 - Dashboard rebuilt as the Stock Take Overview: session health strip, four headline cards with sparklines, Net Variance by Category, Location / Aisle Accuracy, High-Value Variance Alerts, Variance Value by Reason and Session Completion with an insight line.
 - Date range filter (last 7/30/90 days, 12 months, all time or custom), alert search (Cmd/Ctrl+K), Export to CSV, and a KES / SKUs switch on the category chart.

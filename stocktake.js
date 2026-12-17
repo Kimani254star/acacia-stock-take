@@ -6,7 +6,7 @@
    * Inventory > Assessment. Counts are kept on the phone until you clear them, so a dropped connection loses nothing.
    * The phone never shows system quantities, so counting is always blind. */
   var SUPA = 'https://xglsampckermarjpczdf.supabase.co', KEY = 'sb_publishable_x-dPR7pzhvJgag9soW0I8w_yfKTmi6A';
-  var INBOX = 'stocktakeMobile', PAGE = 80, VER = '1.5.0', ASSIGNMENTS = 'stocktakeAssignments', APPROVALS = 'stocktakeApprovals';
+  var INBOX = 'stocktakeMobile', PAGE = 80, VER = '1.5.1', ASSIGNMENTS = 'stocktakeAssignments', APPROVALS = 'stocktakeApprovals';
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -626,7 +626,7 @@
   function niceStep(x) { var p = Math.pow(10, Math.floor(Math.log10(x || 1))), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
   function catChart(D) {
     var keys = Object.keys(D.cats), val = DS.mode === 'kes', vs = keys.map(function (k) { return val ? D.cats[k].value : D.cats[k].units; });
-    if (!keys.length) return '<div class="dempty">No variance to chart yet. It appears once Books supplies system quantities and items are counted.</div>';
+    if (!keys.length) return '<div class="dempty">No variance to chart yet.</div>';
     var mx = Math.max.apply(null, vs.concat([0])), mn = Math.min.apply(null, vs.concat([0])), step = niceStep((mx - mn) / 5 || 1), hi = Math.ceil(mx / step) * step, lo = Math.floor(mn / step) * step;
     if (mn < 0 && mn === lo) lo -= step; if (mx > 0 && mx === hi) hi += step; if (hi === lo) hi = lo + step;
     var span = hi - lo, pos = function (v) { return (hi - v) / span * 100; }, g = '';
@@ -655,19 +655,19 @@
       '<button class="dpill dark" data-a="dinsight">' + IC.spark + 'Insights</button>' +
       '<button class="dicon" data-a="nav" data-s="appearance" aria-label="Appearance">' + IC.gear + '</button><button class="dicon" data-a="dbell" aria-label="Alerts">' + IC.bell + '</button></div></div></header>';
     /* health strip */
-    h += '<div class="dstrip"><b>Session Health:</b> ' + status + ' &bull; ' + D.pct.toFixed(1) + '% Complete &bull; ' + D.counted + ' / ' + D.total + ' SKUs counted &bull; Shrinkage Rate: ' + D.shrink.toFixed(2) + '% &bull; Net Variance: ' + sgn(D.netUnits) + ' units (' + kes(D.netVal) + ')</div>';
+    h += '<div class="dstrip"><b>Session Health:</b> ' + status + ' &bull; ' + D.counted + ' of ' + D.total + ' SKUs counted</div>';
     if (none) h += '<div class="dnote">No counts in this date range yet. Start one with <b>New Count</b> below, or widen the date range.</div>';
-    else if (!D.rows.length) h += '<div class="dnote">Counts are in, but Books has not supplied system quantities, so variance cannot be worked out yet. Run <b>Sync stock from Books</b> below.</div>';
+    else if (!D.rows.length) h += '<div class="dnote">Counts are in, but Books has not supplied system quantities, so variance cannot be worked out yet.<button class="dpill sm" data-a="sync">Sync now</button></div>';
     /* KPI cards */
     var locs = Object.keys(D.locs).length;
     h += '<section class="dkpis">' +
       '<article class="kpi lime"><div class="kh"><span class="kic dk">' + IC.up + '</span><span>Total SKUs &amp; Accuracy</span><a class="kgo" data-a="nav" data-s="assessments" aria-label="Open assessments">' + IC.up + '</a></div><div class="kbig">' + D.total + '</div><div class="ksub"><b>' + Math.round(D.acc) + '% match</b></div><div class="kfoot"><span>' + IC.up + D.matched + ' of ' + D.rows.length + ' compared match</span><span>+ ' + locs + ' location' + (locs === 1 ? '' : 's') + '</span></div>' + spark(sAcc, '#1a2e05') + '</article>' +
       '<article class="kpi"><div class="kh"><span class="kic">' + IC.cup + '</span><span>Expected vs Counted</span><a class="kgo" data-a="nav" data-s="assessments" aria-label="Open assessments">' + IC.right + '</a></div><div class="kbig">' + fmt(D.expUnits) + ' / ' + fmt(D.cntUnits) + ' <small>units</small></div><div class="ksub">' + (D.total - D.counted) + ' pending SKU' + (D.total - D.counted === 1 ? '' : 's') + '</div>' + spark(sUnits, '#8a8f98') + '</article>' +
-      '<article class="kpi"><div class="kh"><span class="kic">' + IC.box + '</span><span>Net Variance Units</span><a class="kgo" data-a="nav" data-s="variance" aria-label="Open variance">' + IC.right + '</a></div><div class="kbig">' + sgn(D.netUnits) + ' <small>units</small></div><div class="ksub">' + D.varItems + ' item' + (D.varItems === 1 ? '' : 's') + ' with variance</div><div class="kfoot"><span>' + (D.netUnits < 0 ? '&darr;' : D.netUnits > 0 ? '&uarr;' : '') + ' ' + fmt(Math.abs(D.netUnits)) + ' units vs. expected</span></div>' + spark(sDiff, '#c0392b') + '</article>' +
-      '<article class="kpi"><div class="kh"><span class="kic">' + IC.trend + '</span><span>Net Variance Value</span><a class="kgo" data-a="nav" data-s="variance" aria-label="Open variance">' + IC.right + '</a></div><div class="kbig ' + (D.netVal < 0 ? 'neg' : '') + '">' + kes(D.netVal) + '</div><div class="ksub">Shrinkage rate: ' + D.shrink.toFixed(2) + '%</div><div class="kfoot"><span>' + (D.shrink > 0 ? '&darr; ' : '') + D.shrink.toFixed(2) + '% overall loss</span></div>' + spark(sVal, '#8a8f98') + '</article></section>';
+      '<article class="kpi"><div class="kh"><span class="kic">' + IC.box + '</span><span>Net Variance Units</span><a class="kgo" data-a="nav" data-s="variance" aria-label="Open variance">' + IC.right + '</a></div><div class="kbig">' + sgn(D.netUnits) + ' <small>units</small></div><div class="ksub">' + D.varItems + ' item' + (D.varItems === 1 ? '' : 's') + ' with variance</div>' + spark(sDiff, '#c0392b') + '</article>' +
+      '<article class="kpi"><div class="kh"><span class="kic">' + IC.trend + '</span><span>Net Variance Value</span><a class="kgo" data-a="nav" data-s="variance" aria-label="Open variance">' + IC.right + '</a></div><div class="kbig ' + (D.netVal < 0 ? 'neg' : '') + '">' + kes(D.netVal) + '</div><div class="ksub">Shrinkage rate: ' + D.shrink.toFixed(2) + '%</div>' + spark(sVal, '#8a8f98') + '</article></section>';
     /* category + aisle */
     var aKeys = Object.keys(D.aisles).sort(function (a, b) { return a === 'Unassigned' ? 1 : b === 'Unassigned' ? -1 : a.localeCompare(b, undefined, { numeric: true }); }).slice(0, 8);
-    var aisleHtml = aKeys.length ? aKeys.map(function (k) { var a = D.aisles[k], p = a.n ? Math.round(a.ok / a.n * 100) : 0; return '<div class="ar"><span>' + esc(k) + '</span><div class="at"><i class="' + (p === 100 ? 'full' : '') + '" style="width:' + p + '%"></i></div><b>' + p + '%</b></div>'; }).join('') : '<div class="dempty dk">No location data yet. Tag a count with a section or aisle and it will show here.</div>';
+    var aisleHtml = aKeys.length ? aKeys.map(function (k) { var a = D.aisles[k], p = a.n ? Math.round(a.ok / a.n * 100) : 0; return '<div class="ar"><span>' + esc(k) + '</span><div class="at"><i class="' + (p === 100 ? 'full' : '') + '" style="width:' + p + '%"></i></div><b>' + p + '%</b></div>'; }).join('') : '<div class="dempty dk">Tag counts with a section or aisle to see accuracy here.</div>';
     h += '<section class="dmid"><article class="dcard"><div class="dch"><div><h2>Net Variance by Category</h2><p>' + (DS.mode === 'kes' ? CUR + ' surplus (+) vs shortage (-)' : 'Unit surplus (+) vs shortage (-)') + ' per category</p></div><div class="leg"><span><i class="lg1"></i>Surplus</span><span><i class="lg2"></i>Shortage</span></div></div>' + catChart(D) + '</article>' +
       '<article class="dcard dkc"><div class="dch"><div><h2>Location / Aisle Accuracy</h2><p>Percentage of counted items matching expected stock per location</p></div></div><div class="ars">' + aisleHtml + '</div></article></section>';
     /* alerts, reasons, completion */
@@ -677,15 +677,15 @@
       return '<div class="al" data-q="' + esc(low(x.i.name + ' ' + x.i.sku + ' ' + x.section + ' ' + x.reason)) + '"><span class="alic">' + IC.pkg + '</span><div class="alt"><b>' + esc(x.i.name) + '</b><span>' + esc((x.section || x.s.warehouse || 'No location') + (x.reason ? ' \u2022 ' + x.reason : '')) + '</span></div><b class="alv ' + ((v == null ? x.diff : v) < 0 ? 'neg' : 'pos') + '">' + (v == null ? sgn(x.diff) + ' units' : skes(v)) + '</b></div>';
     }).join('') : '<div class="dempty">' + (D.rows.length ? 'No variances. Every compared item matches.' : 'No compared items yet.') + '</div>';
     var rk = Object.keys(D.reasons).sort(function (a, b) { return D.reasons[b] - D.reasons[a]; }), rmax = rk.length ? D.reasons[rk[0]] || 1 : 1;
-    var rHtml = rk.length ? rk.map(function (k, ix) { return '<div class="rr"><span>' + esc(k) + '</span><div class="rt"><i class="' + (ix === 0 ? 'top' : '') + '" style="width:' + Math.max(D.reasons[k] / rmax * 100, 2) + '%"></i></div><b>' + CUR + ' ' + Math.round(D.reasons[k]).toLocaleString() + '</b></div>'; }).join('') : '<div class="dempty">No valued variances yet. Tag a reason on each variance in Variance Management.</div>';
+    var rHtml = rk.length ? rk.map(function (k, ix) { return '<div class="rr"><span>' + esc(k) + '</span><div class="rt"><i class="' + (ix === 0 ? 'top' : '') + '" style="width:' + Math.max(D.reasons[k] / rmax * 100, 2) + '%"></i></div><b>' + CUR + ' ' + Math.round(D.reasons[k]).toLocaleString() + '</b></div>'; }).join('') : '<div class="dempty">Tag a reason on each variance in Variance Management.</div>';
     var C = 2 * Math.PI * 42, bestA = null, worst = null;
     aKeys.forEach(function (k) { var a = D.aisles[k]; if (k !== 'Unassigned' && a.n && (!bestA || a.ok / a.n > D.aisles[bestA].ok / D.aisles[bestA].n)) bestA = k; });
     Object.keys(D.cats).forEach(function (k) { if (!worst || Math.abs(D.cats[k].units) > Math.abs(D.cats[worst].units)) worst = k; });
-    var ins = !D.rows.length ? 'Insights appear once counts can be compared with Books stock.' : (bestA ? esc(bestA) + ' ' + Math.round(D.aisles[bestA].ok / D.aisles[bestA].n * 100) + '% accurate. ' : '') + (worst && D.cats[worst].units !== 0 ? 'Discrepancies concentrated in ' + esc(worst) + '.' : 'No category stands out.');
+    var ins = !D.rows.length ? 'Appears once counts are compared with Books stock.' : (bestA ? esc(bestA) + ' ' + Math.round(D.aisles[bestA].ok / D.aisles[bestA].n * 100) + '% accurate. ' : '') + (worst && D.cats[worst].units !== 0 ? 'Discrepancies concentrated in ' + esc(worst) + '.' : 'No category stands out.');
     h += '<section class="dbot"><article class="dcard"><div class="dch"><div><h2>High-Value Variance Alerts</h2><p>Ranked by highest financial discrepancy impact</p></div><a class="dlink" data-a="nav" data-s="variance">View full report &rarr;</a></div><div id="alist">' + alHtml + '</div></article>' +
       '<article class="dcard"><div class="dch"><div><h2>Variance Value by Reason</h2><p>Absolute financial impact attributed to each reason tag</p></div></div><div class="rrs">' + rHtml + '</div></article>' +
       '<article class="dcard" id="dins"><div class="dch"><div><h2>Session Completion</h2><p>Progress of stock take session</p></div></div><div class="donut"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="dtr"/><circle cx="50" cy="50" r="42" class="dfl" stroke-dasharray="' + (C * D.pct / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><div><b>' + D.pct.toFixed(1) + '%</b><span>' + D.counted + '/' + D.total + ' SKUs completed</span></div></div>' +
-      '<div class="dai"><span class="aic">' + IC.spark + '</span><p><b>Insight:</b> ' + ins + '</p><button class="dpill dark sm" data-a="nav" data-s="variance">Review Discrepancies</button></div></article></section>';
+      '<div class="dai"><span class="aic">' + IC.spark + '</span><p><b>Insight:</b> ' + ins + '</p></div></article></section>';
     return h + '</div>';
   }
   function exportDash() {
@@ -736,6 +736,7 @@
 
   /* ---------- what's new ---------- */
   var LOG = [
+    { v: '1.5.1', d: '17 Dec 2026', added: ['Dashboard no longer repeats the same numbers and prompts: one Sync now button in the banner, a shorter Session Health strip, and shorter empty-state messages.'], fixed: ['Blank gaps between rows in the Work section.'] },
     { v: '1.5.0', d: '17 Dec 2026', added: ['Dashboard rebuilt as the Stock Take Overview: session health strip, four headline cards, variance by category, location accuracy, high-value alerts, variance value by reason and session completion.', 'Date range, search, Export (CSV) and a switch between units and value on the category chart.', 'Tag a reason on each variance in Variance Management. It feeds the Variance Value by Reason chart.'] },
     { v: '1.4.0', d: '17 Dec 2026', added: ['Stock in Books: see every item Books has saved for your company, with quantity, warehouse and prices. Read only.', 'A landing page for visitors who are not signed in.', 'New sign-in screen matching Acacia Books.'], fixed: ['Stock value in variance now picks up the Books buying price.'] },
     { v: '1.2.0', d: '18 Nov 2026', added: ['Stock Assessment register, Variance Management, Recount Management, Approval Centre, Counting Assignments, Stock Reports and Audit Trail.', 'Warehouse sections, shelves, racks and bins can be assigned to items and counted section by section.', 'Additional barcode / QR aliases, unknown-code register, batch, expiry, serial and item-condition capture.', 'Company-scoped cloud assignment and audit event sync when online.', 'Variance analysis and variance valuation where Books provides on-hand quantities and unit cost.'], fixed: ['Preserved blind counting: expected quantities are not shown on the counter screen.', 'Kept Books stock updates behind the existing push-to-Books workflow; local review status does not post adjustments.'] },

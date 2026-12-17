@@ -58,3 +58,4 @@
 - The counting screen still does not show Books quantities.
 - Landing page (landing.html) in the style of the Acacia Books one. Signed-out browser visitors see it first.
 - Sign-in screen restyled to match Acacia Books (role list and Remember me added).
+- Home page rebuilt with the Acacia Books home page styles. Services and other non-product items are left out of counts.

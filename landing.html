@@ -2,44 +2,38 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1e3a8a">
 <meta name="description" content="Count stock on your phone and send it to Acacia Books.">
-<title>Acacia Stock Count</title>
+<title>Home | Acacia Stock Count</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
 <link rel="stylesheet" href="landing.css">
 </head>
 <body>
-<header>
-<a class="logo" href="landing.html"><img src="icon-96.png" alt="" width="44" height="44"><span><b>Acacia Stock Count</b><small>Acacia Enterprise</small></span></a>
-<nav><a href="#features">Features</a><a href="#how">How it works</a><a href="#faq">FAQ</a><a href="https://acacia-books.vercel.app/">Acacia Books</a></nav>
-<div class="actions"><button type="button" id="theme" aria-label="Toggle dark mode">&#9789;</button><a class="btn open" href="index.html#signin">Sign in</a></div>
-</header>
+<header><div class="logo"><a href="landing.html" style="display:flex;align-items:center;gap:12px"><img src="icon-96.png" alt=""><div class="logoText"><h2>Acacia Stock Count</h2><span>Acacia Enterprise</span></div></a></div><nav><ul><li><a class="active" href="landing.html">Home</a></li><li><a href="#features">Features</a></li><li><a href="#how">How it works</a></li><li><a href="#faq">FAQ</a></li><li><a href="https://acacia-books.vercel.app/">Acacia Books</a></li></ul></nav>
+<div class="actions"><button type="button" class="themeToggle" id="themeToggle" aria-label="Toggle dark mode"><i class="fa-solid fa-moon"></i></button><a class="signIn open" href="index.html#signin">Sign In</a><a class="getStarted open" href="index.html#signin">Start counting</a></div></header>
 <main>
-<section class="hero">
-<div>
-<h1>Count your stock. Send it straight to Books.</h1>
-<p>Stock Count turns any phone into a counting sheet for your Acacia Books company: scan, type the quantity, push.</p>
-<div class="buttons"><a class="btn open" href="index.html#signin">Sign in</a><a class="btn ghost" href="#how">See how it works</a></div>
-</div>
-<div class="preview" aria-label="Sample count"><h2>Main Warehouse <small>sample</small></h2>
-<div class="line"><span>Sugar 1kg</span><strong>24</strong></div>
-<div class="line"><span>Rice 5kg</span><strong>12</strong></div>
-<div class="line"><span>Cooking oil 2L</span><strong class="todo">to count</strong></div>
-<div class="meter"><i></i></div><p>2 of 3 counted</p></div>
-</section>
-<section id="features"><h2>What it does</h2><div class="grid three"><div class="card"><h3>Same Books login</h3><p>Sign in with your company name, email and password. Each company sees only its own stock.</p></div><div class="card"><h3>Stock from Books</h3><p>View the items, quantities and warehouses saved in Books. Nothing in Books is changed.</p></div><div class="card"><h3>Blind counting</h3><p>The counting screen hides Books quantities, so people count what is on the shelf.</p></div><div class="card"><h3>Barcode scanning</h3><p>Scan with the phone camera or search by name or SKU.</p></div><div class="card"><h3>Works offline</h3><p>Keep counting without signal. Counts are saved on the phone until you push them.</p></div><div class="card"><h3>Variance and reports</h3><p>Compare counts with Books and download any count as a CSV file.</p></div></div></section>
-<section id="how" class="alt"><h2>How it works</h2><div class="grid four"><div class="card"><b class="num">1</b><h3>Sign in</h3><p>Use your Acacia Books details.</p></div><div class="card"><b class="num">2</b><h3>Sync</h3><p>Pull your stock takes and warehouses from Books.</p></div><div class="card"><b class="num">3</b><h3>Count</h3><p>Scan or type the quantity of each item.</p></div><div class="card"><b class="num">4</b><h3>Push</h3><p>Send the count to Books, where it is reviewed and approved.</p></div></div></section>
-<section id="faq"><h2>Questions</h2><div class="faq"><details><summary>Does counting change my stock?</summary><p>No. The app sends your count to Books. Approval and posting happen in Books.</p></details><details><summary>Do I need a separate account?</summary><p>No. Use your Acacia Books login.</p></details><details><summary>Can I install it on my phone?</summary><p>Yes. In Chrome choose Install app. On iPhone tap Share, then Add to Home Screen.</p></details></div></section>
-<section class="cta"><h2>Ready for your next stock take?</h2><a class="btn open" href="index.html#signin">Sign in</a></section>
+<section class="hero"><div class="hero-slider-wrapper"><div class="hero-slide active" style="background-image:url('https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1920&q=80')"></div><div class="hero-slide" style="background-image:url('https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1920&q=80')"></div><div class="hero-slide" style="background-image:url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1920&q=80')"></div></div>
+<div class="leftHero"><div class="badge"><i class="fa-solid fa-clipboard-check"></i> Stock counting for Acacia Books. One login.</div>
+<h1>Your stock, counted, checked, and in your control.</h1>
+<p>Acacia Stock Count turns any phone into a counting sheet for your Acacia Books company. Scan, type the quantity, and send the count to Books.</p>
+<div class="heroButtons"><a class="primary open" href="index.html#signin">Open Stock Count</a><a class="secondary" href="https://acacia-books.vercel.app/">Open Acacia Books</a></div></div>
+<div class="rightHero"><div class="preview"><h2>Sample count</h2><div class="item"><span>Sugar 1kg</span><strong>24</strong></div><div class="item"><span>Rice 5kg</span><strong>12</strong></div><div class="item"><span>Cooking oil 2L</span><strong>36</strong></div><div class="item"><span>Items counted</span><strong>3 / 3</strong></div></div><div class="float float1"><i class="fa-solid fa-barcode"></i> Scan</div><div class="float float2"><i class="fa-solid fa-paper-plane"></i> Push to Books</div></div></section>
+<section class="section"><div class="bk-two"><div class="bk-text"><div class="sectionTitle"><span>Why Stock Count</span><h2>No more paper count sheets.</h2></div><p>Paper sheets get lost and typed wrong. Here each quantity is entered once, on the phone, beside the item it belongs to.</p><p>Books stays the record: the app only reads your stock, and your count is reviewed there before anything is posted.</p></div>
+<div><div class="about-stats"><div class="about-stat-box"><h4>Blind</h4><p>Counters do not see Books quantities</p></div><div class="about-stat-box"><h4>Offline</h4><p>Count without signal, push later</p></div><div class="about-stat-box"><h4>Barcode</h4><p>Scan with the phone camera</p></div><div class="about-stat-box"><h4>CSV</h4><p>Download any count as a file</p></div></div><div class="bk-quote"><i class="fa-solid fa-quote-left"></i><p>A good stock take shows what is really on the shelf.</p></div></div></div></section>
+<section class="section-alt" id="features"><div class="sectionTitle"><span>Inside Stock Count</span><h2>Everything you need for a stock take</h2></div><div class="solutions-grid"><div class="solution-card"><div class="sol-icon"><i class="fa-solid fa-key"></i></div><h3>Same Books login</h3><p>Sign in with your Acacia Books email, company name and password.</p></div><div class="solution-card"><div class="sol-icon"><i class="fa-solid fa-boxes-stacked"></i></div><h3>Stock in Books</h3><p>See the items, quantities and warehouses saved in Books. Nothing is changed there.</p></div><div class="solution-card"><div class="sol-icon"><i class="fa-solid fa-barcode"></i></div><h3>Fast counting</h3><p>Scan or search an item, then type the quantity on the shelf.</p></div><div class="solution-card"><div class="sol-icon"><i class="fa-solid fa-wifi"></i></div><h3>Works offline</h3><p>Counts are saved on the phone until you push them.</p></div><div class="solution-card"><div class="sol-icon"><i class="fa-solid fa-scale-balanced"></i></div><h3>Variance</h3><p>Compare what was counted with what Books holds.</p></div><div class="solution-card"><div class="sol-icon"><i class="fa-solid fa-chart-line"></i></div><h3>Reports</h3><p>See counts on this phone and export them.</p></div></div></section>
+<section class="section" id="how"><div class="sectionTitle"><span>From Shelf To Books</span><h2>How a count reaches your records</h2></div><div class="bk-steps"><div class="bk-step"><div class="bk-num">1</div><h3>Sign in</h3><p>Use your Acacia Books details.</p></div><div class="bk-step"><div class="bk-num">2</div><h3>Sync</h3><p>Pull stock takes and warehouses from Books.</p></div><div class="bk-step"><div class="bk-num">3</div><h3>Count</h3><p>Scan or type each quantity.</p></div><div class="bk-step"><div class="bk-num">4</div><h3>Push</h3><p>Send it to Books to be reviewed and approved.</p></div></div></section>
+<section class="section-alt" id="faq"><div class="sectionTitle"><span>Good Questions</span><h2>Frequently asked questions</h2></div><div class="bk-faq"><details><summary>Does counting change my stock?</summary><p>No. The app sends your count to Books, where it is approved and posted.</p></details><details><summary>Do I need a separate account?</summary><p>No. Use your Acacia Books login.</p></details><details><summary>Can I install it on my phone?</summary><p>Yes. In Chrome choose Install app. On iPhone tap Share, then Add to Home Screen.</p></details></div></section>
+<section class="cta"><div class="ctaBox"><div><h2>Ready for your next stock take?</h2><p>Sign in with your Books account and start with one warehouse.</p><div class="ctaButtons"><a class="ctaPrimary open" href="index.html#signin">Start counting</a><a class="ctaSecondary" href="https://acacia-books.vercel.app/">Open Acacia Books</a></div></div>
+<div class="ctaCard"><h3>At a glance</h3><div class="ctaItem"><span>Count by</span><strong>Stock take or warehouse</strong></div><div class="ctaItem"><span>Capture</span><strong>Barcode or search</strong></div><div class="ctaItem"><span>Send to</span><strong>Acacia Books</strong></div></div></div></section>
 </main>
-<footer>
-<p><b>Acacia Enterprise</b></p>
-<p><a href="tel:0717346231">0717346231</a> <a href="tel:0731858997">0731858997</a> <a href="mailto:developeracaciabooks@gmail.com">developeracaciabooks@gmail.com</a></p>
-<p>&copy; 2026 Acacia Enterprise</p>
-</footer>
+<footer><div class="footerGrid"><div class="footerLogo"><h2>Acacia Enterprise</h2><p>Stock Count is part of the Acacia suite of connected business apps.</p></div>
+<div class="footerColumn"><h3>Contact Details</h3><ul><li><a href="tel:0717346231">0717346231</a></li><li><a href="tel:0731858997">0731858997</a></li><li><a href="mailto:developeracaciabooks@gmail.com">developeracaciabooks@gmail.com</a></li></ul></div>
+<div class="footerColumn"><h3>Stock Count</h3><ul><li><a href="#features">Features</a></li><li><a href="#how">How it works</a></li><li><a href="#faq">FAQ</a></li></ul></div>
+<div class="footerColumn"><h3>Apps</h3><ul><li><a href="https://acacia-books.vercel.app/">Acacia Books</a></li><li><a href="https://inventory-navy-zeta.vercel.app/">Inventory</a></li><li><a href="https://acacia-pos.vercel.app/">Point of Sale</a></li></ul></div>
+<div class="footerColumn"><h3>Account</h3><ul><li><a href="index.html#signin">Sign In</a></li></ul></div></div><div class="bottomFooter"><p>&copy; 2026 Acacia Enterprise Platform Ecosystem.</p></div></footer>
 <script src="landing.js"></script>
 </body>
 </html>

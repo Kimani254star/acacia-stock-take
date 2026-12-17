@@ -330,14 +330,16 @@
   async function readWarehouse(wh) {
     try {
       var r = await getState(U.companyId, 'inventory_' + wh), a = pj(r && r.value); a = Array.isArray(a) ? a : [];
-      var seen = {}, items = [], skuN = {};
+      var seen = {}, items = [], skuN = {}, ns = lget('acxst_nonstock_' + U.companyId, {});
+      a.forEach(function (it) { if (it && it.name) delete ns[low(it.name) + '|' + low(it.sku)]; });
       a.forEach(function (it) { if (it && it.name && it.sku) { var s0 = low(it.sku); skuN[s0] = (skuN[s0] || 0) + 1; } });
       a.forEach(function (it) {
-        if (!it || !it.name) return; var key = it.sku ? (skuN[low(it.sku)] > 1 ? low(it.sku) + '|' + low(it.name) : low(it.sku)) : low(it.name); if (seen[key]) return; seen[key] = 1;
+        if (!it || !it.name) return; var ty = low(it.type || it.itemType); if (ty && ty !== 'product') { ns[low(it.name) + '|' + low(it.sku)] = 1; return; } var key = it.sku ? (skuN[low(it.sku)] > 1 ? low(it.sku) + '|' + low(it.name) : low(it.sku)) : low(it.name); if (seen[key]) return; seen[key] = 1;
         var q = ['quantity','qty','qtyOnHand','stock','stockOnHand','availableStock','currentStock','stockQty','onHand'].map(function(k){ return it[k]; }).filter(function(v){ return v !== undefined && v !== null && v !== ''; })[0];
         var cost = ['costPrice','purchasePrice','unitCost','buyingPrice','averageCost','cost','purchase_rate','buyPrice'].map(function(k){ return it[k]; }).filter(function(v){ return v !== undefined && v !== null && v !== ''; })[0];
         items.push({ key: key, name: it.name, sku: it.sku || '', barcode: it.barcode || '', barcodes: Array.isArray(it.barcodes) ? it.barcodes : (Array.isArray(it.alternateBarcodes) ? it.alternateBarcodes : []), category: it.category || it.categoryName || '', systemQty: q == null || isNaN(Number(q)) ? null : Number(q), unitCost: cost == null || isNaN(Number(cost)) ? null : Number(cost), section: it.section || it.location || it.bin || '', serialTracked: !!(it.serialTracked || it.trackSerial), batchTracked: !!(it.batchTracked || it.trackBatch) });
       });
+      lset('acxst_nonstock_' + U.companyId, ns);
       lset(icKey(wh), { at: new Date().toISOString(), items: items });
       return items;
     } catch (e) { var c = lget(icKey(wh), null); if (c && c.items) return c.items; throw e; }   /* offline: use the last synced list */
@@ -378,7 +380,7 @@
     if (err) toast('Sync failed: ' + err, 3500); else toast('Synced ' + fresh + ' warehouse' + (fresh === 1 ? '' : 's') + (added ? ' · ' + added + ' new item' + (added === 1 ? '' : 's') + ' added to your counts' : ' · stock list is up to date'), 3500);
     render();
   }
-  function openCount(s) { S.sess = s; s.status = s.status || 'Counting'; S.screen = 'count'; S.tab = 'all'; S.q = ''; S.section=''; S.shown = PAGE; render(); }
+  function openCount(s) { var ns = lget('acxst_nonstock_' + U.companyId, {}); s.items = s.items.filter(function (i) { return s.counts[i.key] != null || !ns[low(i.name) + '|' + low(i.sku)]; }); S.sess = s; s.status = s.status || 'Counting'; S.screen = 'count'; S.tab = 'all'; S.q = ''; S.section=''; S.shown = PAGE; render(); }
 
   /* ---------- counting ---------- */
   function setCount(key, v) {

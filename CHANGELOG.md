@@ -56,3 +56,5 @@
 - New "Stock in Books" screen: every item Books has saved for your company, with quantity, warehouse, category and prices. Read only.
 - Stock value in variance now picks up the Books buying price.
 - The counting screen still does not show Books quantities.
+- Landing page (landing.html) in the style of the Acacia Books one. Signed-out browser visitors see it first.
+- Sign-in screen restyled to match Acacia Books (role list and Remember me added).

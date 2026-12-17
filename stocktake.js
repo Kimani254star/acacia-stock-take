@@ -115,6 +115,9 @@
   }
 
   /* ---------- state ---------- */
+  /* signed-out visitors in a browser see the landing page first; the installed app goes straight to sign-in */
+  if (!lget('acxst_user', null) && location.hash !== '#signin' && !navigator.standalone && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches)) location.replace('landing.html');
+
   var U = lget('acxst_user', null), S = { screen: 'home', sess: null, tab: 'all', q: '', shown: PAGE, view: [], takes: [], whs: [], loadErr: '', loading: false, scanInc: lget('acxst_inc', true), poll: null };
   var ACCENTS = { blue: '#1e3a8a', green: '#166534', purple: '#6d28d9', teal: '#0f766e', red: '#b91c1c', slate: '#334155' };
   var FONTS = {
@@ -498,11 +501,16 @@
   var LOGO = '<img class="tl" src="icon-96.png" alt="Acacia" width="38" height="38">';
   var MENU = '<button class="ib menu" data-a="menu" aria-label="menu">&#9776;</button>';
   function vLogin(err, co, em) {
-    return '<div class="wrap"><img class="logo" src="icon-192.png" alt="Acacia Books" width="96" height="96"><h1 class="center" style="margin:6px 0 2px;font-size:22px">Acacia Stock Count</h1><p class="center mute" style="margin:0 0 16px">Sign in with your Acacia Books login</p>' +
-      '<div class="card"><label>Company name</label><input id="lc" type="text" autocomplete="organization" autocapitalize="none" value="' + esc(co != null ? co : lget('acxst_lastco', '')) + '">' +
-      '<label>Email</label><input id="le" type="email" autocomplete="username" autocapitalize="none" value="' + esc(em != null ? em : lget('acxst_lastem', '')) + '">' +
-      '<label>Password</label><input id="lp" type="password" autocomplete="current-password"><label class="sw"><input type="checkbox" id="showpw"> Show password</label>' +
-      (err ? '<div class="msg bad">' + esc(err) + '</div>' : '') + '<button class="btn" id="lgo" data-a="login">Sign in</button></div></div>';
+    var role = lget('acxst_lastrole', 'admin'), roles = [['admin', 'Admin'], ['sales', 'Sales'], ['account', 'Account'], ['procure', 'Procurement'], ['store', 'Store'], ['human resource', 'Human Resource']];
+    return '<div class="lg"><div class="lg-box"><div class="lg-side"><div class="lg-brand"><img src="icon-96.png" alt="" width="30" height="30"><b>Acacia Stock Count</b></div><h1>Welcome back</h1><b>Your stock count, in your hand</b><p>Your stock takes and counts stay where you left them. Sign in and carry on.</p></div>' +
+      '<div class="lg-form"><a class="lg-x" href="landing.html" aria-label="close">&#215;</a><h2>Login</h2>' +
+      '<input id="le" type="email" placeholder="Email" aria-label="Email" autocomplete="username" autocapitalize="none" value="' + esc(em != null ? em : lget('acxst_lastem', '')) + '">' +
+      '<input id="lc" type="text" placeholder="Company name" aria-label="Company name" autocomplete="organization" autocapitalize="none" value="' + esc(co != null ? co : lget('acxst_lastco', '')) + '">' +
+      '<input id="lp" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password">' +
+      '<select id="lr" aria-label="Role">' + roles.map(function (r) { return '<option value="' + r[0] + '"' + (role === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
+      '<div class="lg-row"><label class="sw"><input type="checkbox" id="lrm"' + (lget('acxst_remember', true) ? ' checked' : '') + '> Remember me</label><label class="sw"><input type="checkbox" id="showpw"> Show password</label></div>' +
+      (err ? '<div class="msg bad">' + esc(err) + '</div>' : '') + '<button class="btn" id="lgo" data-a="login">Login</button>' +
+      '<p><a href="https://acacia-books.vercel.app/" target="_blank" rel="noopener">Forgot Password?</a></p></div></div></div>';
   }
   function vHome() {
     var ss = sessions(), h = topbar('Dashboard', U.companyName + ' · ' + U.name, false, '<button class="ib" data-a="refresh" aria-label="refresh">&#8635;</button>') + '<div class="wrap">';
@@ -569,7 +577,7 @@
 
   /* ---------- what's new ---------- */
   var LOG = [
-    { v: '1.4.0', d: '17 Dec 2026', added: ['Stock in Books: see every item Books has saved for your company, with quantity, warehouse and prices. Read only.'], fixed: ['Stock value in variance now picks up the Books buying price.'] },
+    { v: '1.4.0', d: '17 Dec 2026', added: ['Stock in Books: see every item Books has saved for your company, with quantity, warehouse and prices. Read only.', 'A landing page for visitors who are not signed in.', 'New sign-in screen matching Acacia Books.'], fixed: ['Stock value in variance now picks up the Books buying price.'] },
     { v: '1.2.0', d: '18 Nov 2026', added: ['Stock Assessment register, Variance Management, Recount Management, Approval Centre, Counting Assignments, Stock Reports and Audit Trail.', 'Warehouse sections, shelves, racks and bins can be assigned to items and counted section by section.', 'Additional barcode / QR aliases, unknown-code register, batch, expiry, serial and item-condition capture.', 'Company-scoped cloud assignment and audit event sync when online.', 'Variance analysis and variance valuation where Books provides on-hand quantities and unit cost.'], fixed: ['Preserved blind counting: expected quantities are not shown on the counter screen.', 'Kept Books stock updates behind the existing push-to-Books workflow; local review status does not post adjustments.'] },
     { v: '1.1.0', d: '18 Nov 2026', fixed: [
       'Logo and icons were not loading (wrong folder), which also stopped the offline copy from installing. Fixed.',
@@ -721,7 +729,7 @@
       var c = $('#lc').value.trim(), em = $('#le').value.trim(), pw = $('#lp').value.trim();
       if (!c || !em || !pw) return toast('Enter company name, email and password.');
       b.disabled = true; b.textContent = 'Signing in...';
-      try { U = await doLogin(c, em, pw); lset('acxst_user', U); lset('acxst_lastco', c); lset('acxst_lastem', em); S.screen = 'home'; loadHome(); }
+      try { var rm = $('#lrm').checked, role = $('#lr').value; U = await doLogin(c, em, pw); lset('acxst_user', U); lset('acxst_remember', rm); lset('acxst_lastco', rm ? c : ''); lset('acxst_lastem', rm ? em : ''); lset('acxst_lastrole', rm ? role : 'admin'); S.screen = 'home'; loadHome(); }
       catch (er) { $('#app').innerHTML = vLogin(er.message, c, em); }
     }
     else if (a === 'logout') { if (confirm('Sign out? Counts not yet pushed stay on this phone.')) { LS.removeItem('acxst_user'); try { window.AcxSession && window.AcxSession.clear(true); } catch (e) {} U = null; S.sess = null; S.screen = 'home'; render(); } }

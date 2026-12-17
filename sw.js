@@ -1,6 +1,6 @@
 /* Acacia Stock Count - keeps the app shell available offline. Data requests (Supabase) are never cached. */
-var V = 'acx-stockcount-v10';
-var SHELL = ['./', 'index.html', 'stocktake.css', 'stocktake.js', 'acacia-session.js', 'manifest.webmanifest', 'icon-96.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png'];
+var V = 'acx-stockcount-v12';
+var SHELL = ['./', 'index.html', 'landing.html', 'landing.css', 'landing.js', 'stocktake.css', 'stocktake.js', 'acacia-session.js', 'manifest.webmanifest', 'icon-96.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png'];
 /* each file is added on its own, so one missing file can no longer stop the whole offline copy from installing */
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () {}); })); }).then(function () { return self.skipWaiting(); }));

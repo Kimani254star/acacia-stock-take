@@ -95,3 +95,23 @@ input[type=text],input[type=email],input[type=password],input[type=search],input
 .card ul{margin:6px 0 12px;padding-left:20px}.card li{margin:4px 0;font-size:14px}
 
 .font-select{width:100%;margin-top:8px;padding:13px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:16px}.font-preview{margin-top:10px;padding:14px;border:1px dashed var(--line);border-radius:10px;background:var(--bg);font-size:20px;text-align:center}
+
+/* sign-in screen, same layout as Acacia Books */
+.lg{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:14px}
+.lg-box{display:grid;width:100%;max-width:820px;background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+.lg-side{position:relative;overflow:hidden;background:#2563eb;color:#fff;padding:24px}
+.lg-side>*{position:relative;z-index:1}
+.lg-side::before,.lg-side::after{content:"";position:absolute;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.5),rgba(255,255,255,0) 65%),#1f58dc}
+.lg-side::after{width:170px;height:170px;right:-50px;bottom:-70px}
+.lg-side::before{width:120px;height:120px;left:-40px;bottom:-80px}
+.lg-brand{display:flex;align-items:center;gap:8px}.lg-brand img{border-radius:6px;background:#fff}
+.lg-side h1{font-size:28px;margin:18px 0 6px}
+.lg-side p{font-size:13px;opacity:.85;line-height:1.7;margin:10px 0 0;max-width:270px}
+.lg-form{position:relative;padding:24px}
+.lg-form h2{font-size:15px;margin:0 0 16px}
+.lg-form input[type],.lg-form select{margin-bottom:10px}
+.lg-row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}.lg-row .sw{margin:0}
+.lg-form .btn{background:#2563eb;border-radius:8px;padding:12px}
+.lg-form p{margin:14px 0 0;font-size:14px}.lg-form p a{color:var(--pri2);text-decoration:none}
+.lg-x{position:absolute;right:14px;top:8px;font-size:26px;color:var(--mute);text-decoration:none}
+@media(min-width:700px){.lg-box{grid-template-columns:385px 1fr;min-height:420px}.lg-side{padding:36px 32px}.lg-side h1{margin-top:66px}.lg-form{padding:52px 36px 32px}.lg-side::after{width:170px;height:170px;bottom:30px}.lg-side::before{width:240px;height:240px;left:-100px;bottom:-140px}}

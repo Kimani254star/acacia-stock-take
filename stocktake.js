@@ -6,7 +6,7 @@
    * Inventory > Assessment. Counts are kept on the phone until you clear them, so a dropped connection loses nothing.
    * The phone never shows system quantities, so counting is always blind. */
   var SUPA = 'https://xglsampckermarjpczdf.supabase.co', KEY = 'sb_publishable_x-dPR7pzhvJgag9soW0I8w_yfKTmi6A';
-  var INBOX = 'stocktakeMobile', PAGE = 80, VER = '1.3.0', ASSIGNMENTS = 'stocktakeAssignments', APPROVALS = 'stocktakeApprovals';
+  var INBOX = 'stocktakeMobile', PAGE = 80, VER = '1.4.0', ASSIGNMENTS = 'stocktakeAssignments', APPROVALS = 'stocktakeApprovals';
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -259,6 +259,61 @@
     S.loading = false; render();
   }
 
+  /* ---------- Stock in Books: a read-only view of what Books holds for this company ---------- */
+  var bkKey = function () { return 'acxst_books_' + U.companyId; };
+  function firstNum(o, keys) { for (var i = 0; i < keys.length; i++) { var v = o[keys[i]]; if (v !== undefined && v !== null && v !== '' && !isNaN(Number(v))) return Number(v); } return null; }
+  function booksData() { if (!S.books || S.books.cid !== U.companyId) { var c = lget(bkKey(), null); S.books = { cid: U.companyId, at: c ? c.at : '', items: c ? c.items : [], whs: c ? c.whs : [] }; S.bkWh = ''; S.bkQ = ''; S.bkShown = PAGE; } return S.books; }
+  async function loadBooks() {
+    var cid = U.companyId, d = booksData();
+    S.bkLoading = true; S.bkErr = ''; if (S.screen === 'books') render();
+    try {
+      /* every inventory_<warehouse> row of this company, including warehouses missing from the warehouse list */
+      var rows = await api('company_state?select=company_id,key,value&company_id=eq.' + enc(cid) + '&key=like.inventory_*');
+      var rw = await getState(cid, 'warehouses');
+      if (!U || U.companyId !== cid) return;
+      var w = pj(rw && rw.value), whs = (Array.isArray(w) ? w : []).map(function (x) { return x && x.name; }).filter(Boolean), items = [];
+      (rows || []).forEach(function (r) {
+        if (!r || String(r.company_id) !== String(cid) || String(r.key).indexOf('inventory_') !== 0) return;
+        var wh = String(r.key).slice(10), a = pj(r.value); if (!Array.isArray(a)) return;
+        if (wh && whs.indexOf(wh) < 0) whs.push(wh);
+        a.forEach(function (it) {
+          if (!it || !it.name) return;
+          items.push({ name: String(it.name), sku: it.sku || '', wh: wh, category: it.category || it.categoryName || '', active: it.active !== false,
+            qty: firstNum(it, ['qty', 'quantity', 'qtyOnHand', 'stock', 'stockOnHand', 'availableStock', 'currentStock', 'stockQty', 'onHand']),
+            buy: firstNum(it, ['buyPrice', 'costPrice', 'purchasePrice', 'unitCost', 'buyingPrice', 'averageCost', 'cost']),
+            sell: firstNum(it, ['sellPrice', 'sellingPrice', 'price']) });
+        });
+      });
+      items.sort(function (a, b) { return a.name.localeCompare(b.name) || a.wh.localeCompare(b.wh); });
+      d.items = items; d.whs = whs; d.at = new Date().toISOString();
+      try { LS.setItem(bkKey(), JSON.stringify({ at: d.at, items: items, whs: whs })); } catch (e) {}   /* too big to cache: still shown, just not offline */
+    } catch (e) { S.bkErr = e.message + (d.at ? ' Showing what was loaded last time.' : ''); }
+    S.bkLoading = false; if (S.screen === 'books') render();
+  }
+  function vBooks() {
+    var d = booksData();
+    return topbar('Stock in Books', U.companyName, false, '<button class="ib" data-a="bkrefresh" aria-label="refresh">&#8635;</button>') + '<div class="wrap">' +
+      (S.bkErr ? '<div class="msg warn">' + esc(S.bkErr) + '</div>' : '') +
+      '<div class="mute">' + (S.bkLoading ? 'Loading from Books...' : (d.at ? 'Read from Books ' + esc(new Date(d.at).toLocaleString()) : 'Not loaded yet')) + '</div>' +
+      '<input id="bkq" type="search" placeholder="Search name, SKU or category" value="' + esc(S.bkQ || '') + '" autocomplete="off" style="margin-top:8px">' +
+      '<select id="bkwh" style="margin:8px 0"><option value="">All warehouses</option>' + d.whs.map(function (w) { return '<option value="' + esc(w) + '"' + (S.bkWh === w ? ' selected' : '') + '>' + esc(w) + '</option>'; }).join('') + '</select>' +
+      '<div id="bklist"></div></div>';
+  }
+  function drawBooks() {
+    var el = $('#bklist'); if (!el) return;
+    var d = booksData(), q = low(S.bkQ || ''), units = 0;
+    var a = d.items.filter(function (i) { return (!S.bkWh || i.wh === S.bkWh) && (!q || low(i.name + ' ' + i.sku + ' ' + i.category).indexOf(q) >= 0); });
+    a.forEach(function (i) { units += i.qty || 0; });
+    var h = '<div class="card"><div class="sum"><div><b>' + a.length + '</b><span>items</span></div><div><b>' + fmt(units) + '</b><span>units in Books</span></div></div></div><div class="card">';
+    if (!a.length) h += '<div class="mute">' + (S.bkLoading ? 'Loading...' : (d.items.length ? 'No items match.' : 'Books has no saved stock for this company in the cloud. If you can see items in Books on a computer, they have not synced yet.')) + '</div>';
+    a.slice(0, S.bkShown || PAGE).forEach(function (i) {
+      var info = [i.sku, i.category, i.wh, i.buy == null ? '' : 'Buy ' + fmt(i.buy), i.sell == null ? '' : 'Sell ' + fmt(i.sell), i.active ? '' : 'Inactive'].filter(Boolean).join(' · ');
+      h += '<div class="item"><div class="t"><b>' + esc(i.name) + '</b><span>' + esc(info) + '</span></div><b>' + (i.qty == null ? '-' : fmt(i.qty)) + '</b></div>';
+    });
+    if (a.length > (S.bkShown || PAGE)) h += '<button class="btn sec" data-a="bkmore">Show more</button>';
+    el.innerHTML = h + '</div>';
+  }
+
   /* ---------- starting a count ---------- */
   function startTake(no) {
     var t = S.takes.filter(function (x) { return x.no === no; })[0]; if (!t) return;
@@ -277,7 +332,7 @@
       a.forEach(function (it) {
         if (!it || !it.name) return; var key = it.sku ? (skuN[low(it.sku)] > 1 ? low(it.sku) + '|' + low(it.name) : low(it.sku)) : low(it.name); if (seen[key]) return; seen[key] = 1;
         var q = ['quantity','qty','qtyOnHand','stock','stockOnHand','availableStock','currentStock','stockQty','onHand'].map(function(k){ return it[k]; }).filter(function(v){ return v !== undefined && v !== null && v !== ''; })[0];
-        var cost = ['costPrice','purchasePrice','unitCost','buyingPrice','averageCost','cost','purchase_rate'].map(function(k){ return it[k]; }).filter(function(v){ return v !== undefined && v !== null && v !== ''; })[0];
+        var cost = ['costPrice','purchasePrice','unitCost','buyingPrice','averageCost','cost','purchase_rate','buyPrice'].map(function(k){ return it[k]; }).filter(function(v){ return v !== undefined && v !== null && v !== ''; })[0];
         items.push({ key: key, name: it.name, sku: it.sku || '', barcode: it.barcode || '', barcodes: Array.isArray(it.barcodes) ? it.barcodes : (Array.isArray(it.alternateBarcodes) ? it.alternateBarcodes : []), category: it.category || it.categoryName || '', systemQty: q == null || isNaN(Number(q)) ? null : Number(q), unitCost: cost == null || isNaN(Number(cost)) ? null : Number(cost), section: it.section || it.location || it.bin || '', serialTracked: !!(it.serialTracked || it.trackSerial), batchTracked: !!(it.batchTracked || it.trackBatch) });
       });
       lset(icKey(wh), { at: new Date().toISOString(), items: items });
@@ -314,6 +369,7 @@
         var n = 0; src.forEach(function (i) { if (!have[i.key]) { ss.items.push(i); have[i.key] = 1; n++; } });
         if (n) { added += n; lset(skey(ss.k), ss); if (S.sess && S.sess.k === ss.k) S.sess = ss; }
       });
+      await loadBooks(); if (S.bkErr) throw new Error(S.bkErr);
       lset('acxst_synced_' + U.companyId, new Date().toISOString());
     } catch (e) { err = e.message; }
     if (err) toast('Sync failed: ' + err, 3500); else toast('Synced ' + fresh + ' warehouse' + (fresh === 1 ? '' : 's') + (added ? ' · ' + added + ' new item' + (added === 1 ? '' : 's') + ' added to your counts' : ' · stock list is up to date'), 3500);
@@ -452,7 +508,7 @@
     var ss = sessions(), h = topbar('Dashboard', U.companyName + ' · ' + U.name, false, '<button class="ib" data-a="refresh" aria-label="refresh">&#8635;</button>') + '<div class="wrap">';
     if (S.loadErr) h += '<div class="msg warn">' + esc(S.loadErr) + '</div>';
     var lsy = lget('acxst_synced_' + U.companyId, '');
-    h += '<div class="card"><h2>Assessment overview</h2><div class="sum"><div><b>'+ss.length+'</b><span>assessments</span></div><div><b>'+ss.filter(function(x){return x.pushedAt;}).length+'</b><span>submitted</span></div><div><b>'+ss.reduce(function(n,x){return n+stats(x).counted;},0)+'</b><span>items counted</span></div><div><b>'+ss.reduce(function(n,x){return n+(x.audit||[]).length;},0)+'</b><span>audit events</span></div></div></div><div class="card"><h2>Stock from Books</h2><div class="mute">' + (lsy ? 'Last synced ' + esc(new Date(lsy).toLocaleString()) : 'Not synced yet') + '. Items are read from Books; nothing is changed in Books.</div><button class="btn sec" data-a="sync">Sync stock from Books</button></div>';
+    h += '<div class="card"><h2>Assessment overview</h2><div class="sum"><div><b>'+ss.length+'</b><span>assessments</span></div><div><b>'+ss.filter(function(x){return x.pushedAt;}).length+'</b><span>submitted</span></div><div><b>'+ss.reduce(function(n,x){return n+stats(x).counted;},0)+'</b><span>items counted</span></div><div><b>'+ss.reduce(function(n,x){return n+(x.audit||[]).length;},0)+'</b><span>audit events</span></div></div></div><div class="card"><h2>Stock from Books</h2><div class="mute">' + (lsy ? 'Last synced ' + esc(new Date(lsy).toLocaleString()) : 'Not synced yet') + '. Items are read from Books; nothing is changed in Books.</div><button class="btn sec" data-a="sync">Sync stock from Books</button><button class="btn sec" data-a="nav" data-s="books">View stock in Books</button></div>';
     h += '<div class="card"><h2>On this phone</h2>';
     if (!ss.length) h += '<div class="mute">No counts started yet.</div>';
     ss.forEach(function (s) {
@@ -513,6 +569,7 @@
 
   /* ---------- what's new ---------- */
   var LOG = [
+    { v: '1.4.0', d: '17 Dec 2026', added: ['Stock in Books: see every item Books has saved for your company, with quantity, warehouse and prices. Read only.'], fixed: ['Stock value in variance now picks up the Books buying price.'] },
     { v: '1.2.0', d: '18 Nov 2026', added: ['Stock Assessment register, Variance Management, Recount Management, Approval Centre, Counting Assignments, Stock Reports and Audit Trail.', 'Warehouse sections, shelves, racks and bins can be assigned to items and counted section by section.', 'Additional barcode / QR aliases, unknown-code register, batch, expiry, serial and item-condition capture.', 'Company-scoped cloud assignment and audit event sync when online.', 'Variance analysis and variance valuation where Books provides on-hand quantities and unit cost.'], fixed: ['Preserved blind counting: expected quantities are not shown on the counter screen.', 'Kept Books stock updates behind the existing push-to-Books workflow; local review status does not post adjustments.'] },
     { v: '1.1.0', d: '18 Nov 2026', fixed: [
       'Logo and icons were not loading (wrong folder), which also stopped the offline copy from installing. Fixed.',
@@ -597,10 +654,10 @@
   }
 
   function vSide() {
-    var on = ['reports','appearance','about','assessments','variance','recounts','approvals','assignments','stockreports','audit'].indexOf(S.screen)>-1 ? S.screen : 'home';
+    var on = ['books','reports','appearance','about','assessments','variance','recounts','approvals','assignments','stockreports','audit'].indexOf(S.screen)>-1 ? S.screen : 'home';
     function it(id, ico, label) { return '<button class="nav' + (on === id ? ' on' : '') + '" data-a="nav" data-s="' + id + '"><span>' + ico + '</span>' + label + '</button>'; }
     return '<aside class="side" id="side"><div class="sh"><img src="icon-96.png" alt="Acacia Books"><div><b>Stock Count</b><small>' + esc(U.companyName || '') + '</small></div></div>' +
-      '<nav>' + it('home', '&#9632;', 'Dashboard') + it('assessments', '&#9633;', 'Stock Assessments') + it('variance', '&#177;', 'Variance Management') + it('recounts', '&#8635;', 'Recount Management') + it('approvals', '&#10003;', 'Approval Centre') + it('assignments', '&#9776;', 'Counting Assignments') + it('stockreports', '&#9638;', 'Stock Reports') + it('audit', '&#9711;', 'Audit Trail') + it('reports', '&#9776;', 'Reports') + it('appearance', '&#9788;', 'Appearance') + it('about', '&#9432;', "What's new") + '</nav>' +
+      '<nav>' + it('home', '&#9632;', 'Dashboard') + it('books', '&#9636;', 'Stock in Books') + it('assessments', '&#9633;', 'Stock Assessments') + it('variance', '&#177;', 'Variance Management') + it('recounts', '&#8635;', 'Recount Management') + it('approvals', '&#10003;', 'Approval Centre') + it('assignments', '&#9776;', 'Counting Assignments') + it('stockreports', '&#9638;', 'Stock Reports') + it('audit', '&#9711;', 'Audit Trail') + it('reports', '&#9776;', 'Reports') + it('appearance', '&#9788;', 'Appearance') + it('about', '&#9432;', "What's new") + '</nav>' +
       '<div class="sf"><div class="mute" style="margin:0 12px 8px">' + esc(U.name || U.email || '') + ' · v' + VER + '</div><button class="nav out" data-a="logout"><span>&#9211;</span>Log out</button></div></aside><div class="scrim" id="scrim" data-a="menu"></div>';
   }
   function vReports() {
@@ -628,6 +685,7 @@
     var body, after = null;
     if (S.screen === 'count' && S.sess) { body = vCount(); after = drawList; }
     else if (S.screen === 'review' && S.sess) { body = vReview(); after = function () { if (S.sess.pushedAt && S.sess.subId) startPoll(S.sess.subId); }; }
+    else if (S.screen === 'books') { body = vBooks(); after = drawBooks; }
     else if (S.screen === 'reports') body = vReports();
     else if (S.screen === 'assessments') body = vAssessments();
     else if (S.screen === 'variance') body = vVariance();
@@ -654,6 +712,7 @@
     if (a === 'nav') {
       var to = b.getAttribute('data-s'); clearInterval(S.poll); saveNow(); closeScan(); S.sess = null; S.screen = to; render();
       if (to === 'home') loadHome();
+      if (to === 'books') loadBooks();
       if (to === 'assignments' || to === 'audit' || to === 'approvals') { var cloudKey=to==='assignments'?ASSIGNMENTS:(to==='audit'?'stocktakeAuditTrail':APPROVALS); cloudList(cloudKey).then(function(list){lset('acxst_shared_'+U.companyId+'_'+to,list);if(to==='assignments'){var own=lget('acxst_assign_'+U.companyId,[]), ids={};own.forEach(function(x){ids[x.id]=1;});list.forEach(function(x){if(!ids[x.id])own.push(x);});lset('acxst_assign_'+U.companyId,own);} if(S.screen===to)render();}).catch(function(){}); }
       window.scrollTo(0, 0); return;
     }
@@ -668,6 +727,8 @@
     else if (a === 'logout') { if (confirm('Sign out? Counts not yet pushed stay on this phone.')) { LS.removeItem('acxst_user'); try { window.AcxSession && window.AcxSession.clear(true); } catch (e) {} U = null; S.sess = null; S.screen = 'home'; render(); } }
     else if (a === 'refresh') loadHome(true);
     else if (a === 'sync') syncStock(b);
+    else if (a === 'bkrefresh') loadBooks();
+    else if (a === 'bkmore') { S.bkShown = (S.bkShown || PAGE) + PAGE; drawBooks(); }
     else if (a === 'take') startTake(b.getAttribute('data-no'));
     else if (a === 'wh') startWarehouse(b.getAttribute('data-w'));
     else if (a === 'resume') { var s = lget(skey(b.getAttribute('data-k')), null); if (s) openCount(s); }
@@ -753,6 +814,8 @@
     }
   });
   document.addEventListener('input', function (e) {
+    if (e.target.id === 'bkq') { S.bkQ = e.target.value; S.bkShown = PAGE; drawBooks(); }
+    if (e.target.id === 'bkwh') { S.bkWh = e.target.value; S.bkShown = PAGE; drawBooks(); }
     if (e.target.id === 'q') { S.q = e.target.value; S.shown = PAGE; clearTimeout(S.qt); S.qt = setTimeout(drawList, 150); }
   });
   document.addEventListener('keydown', function (e) {

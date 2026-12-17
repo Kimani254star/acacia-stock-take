@@ -51,3 +51,8 @@
 - Replaced the font tile grid with a searchable-friendly native dropdown and a live font preview.
 - Cambria is the default font; the selected font is saved on the device and restored on next visit.
 - Added Google Fonts loading for web fonts and sensible local fallbacks when offline.
+
+## 1.4.0 - 17 Dec 2026
+- New "Stock in Books" screen: every item Books has saved for your company, with quantity, warehouse, category and prices. Read only.
+- Stock value in variance now picks up the Books buying price.
+- The counting screen still does not show Books quantities.

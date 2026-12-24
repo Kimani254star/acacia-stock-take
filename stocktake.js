@@ -116,7 +116,7 @@
 
   /* ---------- state ---------- */
   /* signed-out visitors in a browser see the landing page first; the installed app goes straight to sign-in */
-  if (!lget('acxst_user', null) && location.hash !== '#signin' && !navigator.standalone && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches)) location.replace('landing.html');
+
 
   var U = lget('acxst_user', null), S = { screen: 'home', sess: null, tab: 'all', q: '', shown: PAGE, view: [], takes: [], whs: [], loadErr: '', loading: false, scanInc: lget('acxst_inc', true), poll: null };
   var ACCENTS = { blue: '#1e3a8a', green: '#166534', purple: '#6d28d9', teal: '#0f766e', red: '#b91c1c', slate: '#334155' };
@@ -505,7 +505,7 @@
   function vLogin(err, co, em) {
     var role = lget('acxst_lastrole', 'admin'), roles = [['admin', 'Admin'], ['sales', 'Sales'], ['account', 'Account'], ['procure', 'Procurement'], ['store', 'Store'], ['human resource', 'Human Resource']];
     return '<div class="lg"><div class="lg-box"><div class="lg-side"><div class="lg-brand"><img src="icon-96.png" alt="" width="30" height="30"><b>Acacia Stock Count</b></div><h1>Welcome back</h1><b>Your stock count, in your hand</b><p>Your stock takes and counts stay where you left them. Sign in and carry on.</p></div>' +
-      '<div class="lg-form"><a class="lg-x" href="landing.html" aria-label="close">&#215;</a><h2>Login</h2>' +
+      '<div class="lg-form"><a class="lg-x" href="index.html" aria-label="close">&#215;</a><h2>Login</h2>' +
       '<input id="le" type="email" placeholder="Email" aria-label="Email" autocomplete="username" autocapitalize="none" value="' + esc(em != null ? em : lget('acxst_lastem', '')) + '">' +
       '<input id="lc" type="text" placeholder="Company name" aria-label="Company name" autocomplete="organization" autocapitalize="none" value="' + esc(co != null ? co : lget('acxst_lastco', '')) + '">' +
       '<input id="lp" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password">' +
